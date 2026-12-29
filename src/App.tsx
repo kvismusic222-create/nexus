@@ -5,6 +5,8 @@ import {
   HandLandmarker,
   DrawingUtils
 } from '@mediapipe/tasks-vision'
+
+import { detectGesture } from './core/gestures/gestureEngine'
 import './App.css'
 
 function App() {
@@ -21,9 +23,11 @@ function App() {
   const [hands, setHands] = useState(0)
   const [fps, setFps] = useState(0)
   const [error, setError] = useState('')
+  const [gestures, setGestures] = useState<string[]>([])
 
   function releaseResources() {
     activeRef.current = false
+
     cancelAnimationFrame(frameRef.current)
 
     streamRef.current?.getTracks().forEach(track => {
@@ -31,6 +35,7 @@ function App() {
     })
 
     streamRef.current = null
+
     detectorRef.current?.close()
     detectorRef.current = null
 
@@ -39,16 +44,24 @@ function App() {
     }
 
     const canvas = canvasRef.current
-    canvas?.getContext('2d')?.clearRect(
-      0, 0, canvas.width, canvas.height
-    )
+
+    if (canvas) {
+      canvas.getContext('2d')?.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      )
+    }
   }
 
   function stopCamera() {
     releaseResources()
+
     setRunning(false)
     setHands(0)
     setFps(0)
+    setGestures([])
     setStatus('STANDBY')
   }
 
@@ -83,31 +96,39 @@ function App() {
 
       try {
         detectorRef.current =
-          await HandLandmarker.createFromOptions(vision, {
-            ...options,
-            baseOptions: {
-              ...options.baseOptions,
-              delegate: 'GPU'
+          await HandLandmarker.createFromOptions(
+            vision,
+            {
+              ...options,
+              baseOptions: {
+                ...options.baseOptions,
+                delegate: 'GPU'
+              }
             }
-          })
+          )
       } catch {
         detectorRef.current =
           await HandLandmarker.createFromOptions(
-            vision, options
+            vision,
+            options
           )
       }
 
       setStatus('CAMERA REQUEST')
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          facingMode: 'user',
-          frameRate: { ideal: 30, max: 30 }
-        },
-        audio: false
-      })
+      const stream =
+        await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            facingMode: 'user',
+            frameRate: {
+              ideal: 30,
+              max: 30
+            }
+          },
+          audio: false
+        })
 
       streamRef.current = stream
 
@@ -115,6 +136,7 @@ function App() {
       const canvas = canvasRef.current!
 
       video.srcObject = stream
+
       await video.play()
 
       canvas.width = video.videoWidth
@@ -124,6 +146,7 @@ function App() {
       const drawing = new DrawingUtils(ctx)
 
       activeRef.current = true
+
       setRunning(true)
       setStatus('ONLINE')
 
@@ -145,9 +168,17 @@ function App() {
             lastDetection = now
 
             const result =
-              detectorRef.current!.detectForVideo(video, now)
+              detectorRef.current!.detectForVideo(
+                video,
+                now
+              )
 
-            ctx.clearRect(0, 0, canvas.width, canvas.height)
+            ctx.clearRect(
+              0,
+              0,
+              canvas.width,
+              canvas.height
+            )
 
             for (const landmarks of result.landmarks) {
               drawing.drawConnectors(
@@ -159,26 +190,65 @@ function App() {
                 }
               )
 
-              drawing.drawLandmarks(landmarks, {
-                color: '#ffffff',
-                fillColor: '#00e5ff',
-                radius: 3
-              })
+              drawing.drawLandmarks(
+                landmarks,
+                {
+                  color: '#ffffff',
+                  fillColor: '#00e5ff',
+                  radius: 3
+                }
+              )
             }
 
             setHands(result.landmarks.length)
+
+            // GESTURE ENGINE
+
+            const detectedGestures =
+              result.landmarks.map(
+                (landmarks, index) => {
+                  const points =
+                    result.worldLandmarks[index] ??
+                    landmarks
+
+                  const detected =
+                    detectGesture(points)
+
+                  const hand =
+                    result.handedness[index]?.[0]
+                      ?.categoryName ?? 'HAND'
+
+                  return `${hand.toUpperCase()}: ${detected.gesture}`
+                }
+              )
+
+            setGestures(previous =>
+              previous.join('|') ===
+              detectedGestures.join('|')
+                ? previous
+                : detectedGestures
+            )
+
+            // PERFORMANCE MONITOR
+
             frames++
 
             if (now - lastReport >= 1000) {
-              setFps(Math.round(
-                frames * 1000 / (now - lastReport)
-              ))
+              setFps(
+                Math.round(
+                  frames * 1000 /
+                  (now - lastReport)
+                )
+              )
+
               frames = 0
               lastReport = now
             }
           }
 
-          frameRef.current = requestAnimationFrame(track)
+          frameRef.current =
+            requestAnimationFrame(track)
+
         } catch (err) {
           stopCamera()
           setStatus('ERROR')
@@ -186,12 +256,14 @@ function App() {
         }
       }
 
-      frameRef.current = requestAnimationFrame(track)
+      frameRef.current =
+        requestAnimationFrame(track)
 
     } catch (err) {
       stopCamera()
       setStatus('ERROR')
       setError(String(err))
+
     } finally {
       setLoading(false)
     }
@@ -199,34 +271,83 @@ function App() {
 
   return (
     <main className="nexus">
+
       <header>
         <h1>N E X U S</h1>
+
         <p>SPATIAL INTERACTION SYSTEM</p>
-        <small>VISION CORE // V0.1.0</small>
+
+        <small>
+          GESTURE ENGINE // V0.2.0
+        </small>
       </header>
 
       <section className="telemetry">
-        <div>STATUS<strong>{status}</strong></div>
-        <div>HANDS<strong>{hands}</strong></div>
-        <div>TRACKING FPS<strong>{fps}</strong></div>
+
+        <div>
+          STATUS
+          <strong>{status}</strong>
+        </div>
+
+        <div>
+          HANDS
+          <strong>{hands}</strong>
+        </div>
+
+        <div>
+          TRACKING FPS
+          <strong>{fps}</strong>
+        </div>
+
+      </section>
+
+      <section className="gesture-panel">
+
+        <small>
+          GESTURE ENGINE // LIVE
+        </small>
+
+        {gestures.length === 0 ? (
+          <strong>
+            NO HAND DETECTED
+          </strong>
+        ) : (
+          gestures.map((gesture, index) => (
+            <strong key={index}>
+              {gesture}
+            </strong>
+          ))
+        )}
+
       </section>
 
       <section className="viewport">
-        <video ref={videoRef} autoPlay playsInline muted />
+
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+        />
+
         <canvas ref={canvasRef} />
 
         {!running && (
           <div className="standby">
-            {loading ? 'INITIALIZING...' : 'VISION OFFLINE'}
+            {loading
+              ? 'INITIALIZING...'
+              : 'VISION OFFLINE'}
           </div>
         )}
 
         <span className="camera-label">
           NEXUS // OPTICAL SENSOR
         </span>
+
       </section>
 
       <section className="controls">
+
         <button
           onClick={startCamera}
           disabled={running || loading}
@@ -240,13 +361,19 @@ function App() {
         >
           DEACTIVATE
         </button>
+
       </section>
 
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <p className="error">
+          {error}
+        </p>
+      )}
 
       <footer>
         LOCAL PROCESSING // MEDIAPIPE ENGINE
       </footer>
+
     </main>
   )
 }

@@ -29,6 +29,8 @@ header small {
   font-size: 10px;
 }
 
+/* TELEMETRY */
+
 .telemetry {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -51,6 +53,32 @@ header small {
   margin-top: 8px;
   overflow-wrap: anywhere;
 }
+
+/* GESTURE ENGINE */
+
+.gesture-panel {
+  background: #07151d;
+  border: 1px solid #164454;
+  padding: 15px;
+  margin-bottom: 15px;
+}
+
+.gesture-panel small {
+  display: block;
+  color: #83a6b5;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.gesture-panel strong {
+  display: block;
+  color: #00e5ff;
+  font-size: 16px;
+  margin-top: 10px;
+  letter-spacing: 1px;
+}
+
+/* CAMERA */
 
 .viewport {
   position: relative;
@@ -90,6 +118,8 @@ header small {
   padding: 5px;
 }
 
+/* CONTROLS */
+
 .controls {
   display: flex;
   gap: 10px;
@@ -121,4 +151,33 @@ footer {
   color: #577d8b;
   font-size: 10px;
   margin-top: 25px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 600px) {
+  .nexus {
+    padding: 12px;
+  }
+
+  header h1 {
+    font-size: 28px;
+    letter-spacing: 5px;
+  }
+
+  .telemetry {
+    gap: 5px;
+  }
+
+  .telemetry div {
+    padding: 8px;
+  }
+
+  .telemetry strong {
+    font-size: 14px;
+  }
+
+  .gesture-panel strong {
+    font-size: 14px;
+  }
 }
