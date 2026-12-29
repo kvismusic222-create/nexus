@@ -7,6 +7,7 @@ import {
 } from '@mediapipe/tasks-vision'
 
 import { detectGesture } from './core/gestures/gestureEngine'
+import { GestureStabilizer } from './core/gestures/gestureStabilizer'
 import './App.css'
 
 function App() {
@@ -16,6 +17,7 @@ function App() {
   const streamRef = useRef<MediaStream | null>(null)
   const frameRef = useRef(0)
   const activeRef = useRef(false)
+  const stabilizerRef = useRef(new GestureStabilizer())
 
   const [status, setStatus] = useState('STANDBY')
   const [running, setRunning] = useState(false)
@@ -27,6 +29,7 @@ function App() {
 
   function releaseResources() {
     activeRef.current = false
+    stabilizerRef.current.reset()
 
     cancelAnimationFrame(frameRef.current)
 
@@ -204,6 +207,8 @@ function App() {
 
             // GESTURE ENGINE
 
+            const activeHands: string[] = []
+
             const detectedGestures =
               result.landmarks.map(
                 (landmarks, index) => {
@@ -218,9 +223,23 @@ function App() {
                     result.handedness[index]?.[0]
                       ?.categoryName ?? 'HAND'
 
-                  return `${hand.toUpperCase()}: ${detected.gesture}`
+                  const handId = hand === 'HAND'
+                    ? `HAND_${index}`
+                    : hand
+
+                  activeHands.push(handId)
+
+                  const stableGesture =
+                    stabilizerRef.current.update(
+                      handId,
+                      detected.gesture
+                    )
+
+                  return `${hand.toUpperCase()}: ${stableGesture}`
                 }
               )
+
+            stabilizerRef.current.retain(activeHands)
 
             setGestures(previous =>
               previous.join('|') ===
@@ -278,7 +297,7 @@ function App() {
         <p>SPATIAL INTERACTION SYSTEM</p>
 
         <small>
-          GESTURE ENGINE // V0.2.0
+          GESTURE ENGINE // V0.2.2
         </small>
       </header>
 
