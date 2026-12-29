@@ -13,6 +13,8 @@ import { SpatialObject } from './core/spatial/spatialObject'
 import { drawSpatialObject } from './core/spatial/objectRenderer'
 import { lazy, Suspense } from 'react'
 import { SpatialRotation } from './core/spatial/spatialRotation'
+import { Workspace, drawWorkspaceGuides } from './core/spatial/workspace'
+import WorkspacePanel from './components/three/WorkspacePanel'
 import './App.css'
 
 const ThreeViewport = lazy(
@@ -28,6 +30,7 @@ function App() {
   const activeRef = useRef(false)
   const [threeActive, setThreeActive] = useState(false)
   const objectRef = useRef(new SpatialObject())
+  const workspaceRef = useRef(new Workspace())
   const rotationRef = useRef(new SpatialRotation())
   const threeEnabledRef = useRef(false)
   const cursorRef = useRef(new SpatialCursor())
@@ -45,6 +48,7 @@ function App() {
   function releaseResources() {
     activeRef.current = false
     objectRef.current.reset()
+    workspaceRef.current.release()
     rotationRef.current.reset()
     cursorRef.current.reset()
     cursorHandRef.current = null
@@ -305,6 +309,26 @@ function App() {
 
             stabilizerRef.current.retain(activeHands)
 
+            if (threeEnabledRef.current) {
+              const workspace = workspaceRef.current
+
+              workspace.update(
+                interactions,
+                canvas.width / canvas.height
+              )
+
+              drawWorkspaceGuides(ctx, canvas, workspace)
+
+              const mode = workspace.getMode()
+
+              if (mode !== 'STANDBY') {
+                detectedGestures.push(
+                  `SPATIAL: ${mode}`
+                )
+              }
+
+            } else {
+
             const object = objectRef.current
 
             object.clearHover()
@@ -463,6 +487,8 @@ function App() {
               object.getState()
             )
 
+            }
+
             const selected =
               cursorCandidates.find(
                 item => item.id === cursorHandRef.current
@@ -588,7 +614,7 @@ function App() {
         <p>SPATIAL INTERACTION SYSTEM</p>
 
         <small>
-          SPATIAL ROTATION ENGINE // V0.5.3
+          HOLOGRAPHIC ENGINE // V0.6.0
         </small>
       </header>
 
@@ -644,7 +670,7 @@ function App() {
         {threeActive && running && canvasRef.current && (
           <Suspense fallback={null}>
             <ThreeViewport
-              source={objectRef.current}
+              source={workspaceRef.current}
               trackingCanvas={canvasRef.current}
             />
           </Suspense>
@@ -692,6 +718,9 @@ function App() {
         <button onClick={() => {
           const next = !threeEnabledRef.current
           threeEnabledRef.current = next
+          workspaceRef.current.release()
+          objectRef.current.release()
+          rotationRef.current.end()
           setThreeActive(next)
         }}>
           {threeActive
@@ -701,6 +730,10 @@ function App() {
       </section>
 
       
+
+      {threeActive && (
+        <WorkspacePanel source={workspaceRef.current} />
+      )}
 
       <footer>
         LOCAL PROCESSING // MEDIAPIPE ENGINE

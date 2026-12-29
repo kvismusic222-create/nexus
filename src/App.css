@@ -206,3 +206,110 @@ footer {
   background: #030a10;
   padding: 10px;
 }
+
+
+/* NEXUS V0.6.0 - Holographic Workspace */
+
+.workspace-panel {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #164454;
+  background: #07151d;
+}
+
+.workspace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #00e5ff;
+  font-size: 11px;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+}
+
+.workspace-heading span {
+  color: #83a6b5;
+}
+
+.workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.workspace-actions button,
+.workspace-list button {
+  border: 1px solid #235766;
+  background: #071b25;
+  color: #00e5ff;
+  font-family: inherit;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.workspace-actions button {
+  flex: 1 1 110px;
+}
+
+.workspace-actions button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.workspace-list {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit, minmax(110px, 1fr)
+  );
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.workspace-list button {
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-list button small {
+  display: block;
+  margin-top: 5px;
+  color: #83a6b5;
+  font-size: 9px;
+}
+
+.workspace-list .selected-object {
+  border-color: #00e5ff;
+  background: #10313d;
+}
+
+.workspace-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px;
+  background: #030a10;
+  border: 1px solid #164454;
+  color: #00e5ff;
+  font-size: 11px;
+  margin-bottom: 15px;
+}
+
+.gesture-hint {
+  font-size: 11px;
+  color: #83a6b5;
+  line-height: 1.6;
+}
+
+.viewport {
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.07);
+}
+
+@media (max-width: 600px) {
+  .workspace-panel {
+    padding: 10px;
+  }
+}
