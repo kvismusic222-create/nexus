@@ -142,11 +142,19 @@ export class ThreeEngine {
 
     this.object.scale.setScalar(scale)
 
-    const color = state.grabbed
-      ? '#00ff88'
-      : state.hovered
-        ? '#ffffff'
-        : '#00e5ff'
+    this.object.rotation.set(
+      state.rotationX,
+      state.rotationY,
+      0
+    )
+
+    const color = state.rotating
+      ? '#ffcc00'
+      : state.grabbed
+        ? '#00ff88'
+        : state.hovered
+          ? '#ffffff'
+          : '#00e5ff'
 
     this.material.color.set(color)
     this.edgeMaterial.color.set(color)

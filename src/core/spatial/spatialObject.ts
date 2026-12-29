@@ -4,6 +4,9 @@ export interface SpatialObjectState {
   size: number
   grabbed: boolean
   hovered: boolean
+  rotationX: number
+  rotationY: number
+  rotating: boolean
 }
 
 export class SpatialObject {
@@ -15,7 +18,10 @@ export class SpatialObject {
     y: 0.5,
     size: 0.16,
     grabbed: false,
-    hovered: false
+    hovered: false,
+    rotationX: 0.4,
+    rotationY: 0.6,
+    rotating: false
   }
 
   private owner: string | null = null
@@ -73,6 +79,27 @@ export class SpatialObject {
     this.state.y += (targetY - this.state.y) * 0.45
   }
 
+  setRotation(
+    x: number,
+    y: number,
+    active: boolean
+  ): void {
+    this.state.rotationX = x
+    this.state.rotationY = y
+    this.state.rotating = active
+  }
+
+  rebaseDrag(
+    hand: string,
+    x: number,
+    y: number
+  ): void {
+    if (this.owner !== hand) return
+
+    this.offsetX = this.state.x - x
+    this.offsetY = this.state.y - y
+  }
+
   zoomIn(): void {
     this.targetSize = this.zoomSize
   }
@@ -107,6 +134,7 @@ export class SpatialObject {
   release(): void {
     this.owner = null
     this.state.grabbed = false
+    this.state.rotating = false
     this.state.hovered = false
   }
 
@@ -120,5 +148,8 @@ export class SpatialObject {
     this.state.size = this.baseSize
     this.state.x = 0.5
     this.state.y = 0.5
+    this.state.rotationX = 0.4
+    this.state.rotationY = 0.6
+    this.state.rotating = false
   }
 }

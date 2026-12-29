@@ -12,6 +12,7 @@ import { SpatialCursor } from './core/spatial/spatialCursor'
 import { SpatialObject } from './core/spatial/spatialObject'
 import { drawSpatialObject } from './core/spatial/objectRenderer'
 import { lazy, Suspense } from 'react'
+import { SpatialRotation } from './core/spatial/spatialRotation'
 import './App.css'
 
 const ThreeViewport = lazy(
@@ -27,6 +28,8 @@ function App() {
   const activeRef = useRef(false)
   const [threeActive, setThreeActive] = useState(false)
   const objectRef = useRef(new SpatialObject())
+  const rotationRef = useRef(new SpatialRotation())
+  const threeEnabledRef = useRef(false)
   const cursorRef = useRef(new SpatialCursor())
   const cursorHandRef = useRef<string | null>(null)
   const stabilizerRef = useRef(new GestureStabilizer())
@@ -42,6 +45,7 @@ function App() {
   function releaseResources() {
     activeRef.current = false
     objectRef.current.reset()
+    rotationRef.current.reset()
     cursorRef.current.reset()
     cursorHandRef.current = null
     stabilizerRef.current.reset()
@@ -305,9 +309,86 @@ function App() {
 
             object.clearHover()
 
+            const rotation = rotationRef.current
             const owner = object.getOwner()
 
-            if (owner !== null) {
+            const anchor = interactions.find(
+              item =>
+                item.id === owner &&
+                item.gesture === 'DRAG'
+            )
+
+            let rotationEnded = false
+
+            if (rotation.isActive()) {
+
+              const controller = interactions.find(
+                item =>
+                  item.id === rotation.getController() &&
+                  item.gesture === 'DRAG'
+              )
+
+              if (
+                !threeEnabledRef.current ||
+                !anchor ||
+                !controller ||
+                rotation.getAnchor() !== owner
+              ) {
+                rotation.end()
+                rotationEnded = true
+
+                if (anchor) {
+                  object.rebaseDrag(
+                    anchor.id,
+                    anchor.x,
+                    anchor.y
+                  )
+                }
+              } else {
+                rotation.update(controller)
+              }
+
+            } else if (
+              threeEnabledRef.current &&
+              anchor &&
+              owner !== null
+            ) {
+
+              const secondHand = interactions.find(
+                item =>
+                  item.id !== owner &&
+                  item.gesture === 'DRAG' &&
+                  object.hitTest(item.x, item.y)
+              )
+
+              if (secondHand) {
+                rotation.begin(
+                  owner,
+                  secondHand.id,
+                  secondHand
+                )
+              }
+            }
+
+            rotation.tick()
+
+            const angles = rotation.getRotation()
+
+            object.setRotation(
+              angles.x,
+              angles.y,
+              rotation.isActive()
+            )
+
+            if (rotation.isActive()) {
+              detectedGestures.push(
+                'DUAL HAND: ROTATING'
+              )
+            }
+
+            if (rotation.isActive()) {
+              // Posicao bloqueada durante a rotacao.
+            } else if (owner !== null) {
               const interaction = interactions.find(
                 item => item.id === owner
               )
@@ -316,11 +397,13 @@ function App() {
                 interaction &&
                 interaction.gesture === 'DRAG'
               ) {
-                object.move(
-                  owner,
-                  interaction.x,
-                  interaction.y
-                )
+                if (!rotationEnded) {
+                  object.move(
+                    owner,
+                    interaction.x,
+                    interaction.y
+                  )
+                }
               } else {
                 object.release()
               }
@@ -370,7 +453,9 @@ function App() {
               }
             }
 
-            object.updateScale()
+            if (!rotation.isActive()) {
+              object.updateScale()
+            }
 
             drawSpatialObject(
               ctx,
@@ -503,7 +588,7 @@ function App() {
         <p>SPATIAL INTERACTION SYSTEM</p>
 
         <small>
-          SPATIAL GESTURE BRIDGE // V0.5.1
+          SPATIAL ROTATION ENGINE // V0.5.3
         </small>
       </header>
 
@@ -604,9 +689,11 @@ function App() {
       )}
 
       <section className="controls">
-        <button onClick={() => setThreeActive(
-          previous => !previous
-        )}>
+        <button onClick={() => {
+          const next = !threeEnabledRef.current
+          threeEnabledRef.current = next
+          setThreeActive(next)
+        }}>
           {threeActive
             ? 'DEACTIVATE 3D ENGINE'
             : 'ACTIVATE 3D ENGINE'}
