@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
+
 import { ThreeEngine } from '../../core/three/threeEngine'
 
-export default function ThreeViewport() {
+import type { SpatialObject } from '../../core/spatial/spatialObject'
+
+interface Props {
+  source: SpatialObject
+  trackingCanvas: HTMLCanvasElement
+}
+
+export default function ThreeViewport({
+  source,
+  trackingCanvas
+}: Props) {
 
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -16,7 +27,9 @@ export default function ThreeViewport() {
     try {
 
       engine = new ThreeEngine(
-        containerRef.current
+        containerRef.current,
+        source,
+        trackingCanvas
       )
 
     } catch (err) {
@@ -28,48 +41,18 @@ export default function ThreeViewport() {
       engine?.dispose()
     }
 
-  }, [])
+  }, [source, trackingCanvas])
 
   return (
-    <section style={{
-      border: '1px solid #00e5ff',
-      background: '#030a10',
-      marginTop: '15px',
-      padding: '12px'
-    }}>
-
-      <div style={{
-        color: '#00e5ff',
-        fontSize: '11px',
-        letterSpacing: '2px',
-        marginBottom: '10px'
-      }}>
-        NEXUS // THREE-DIMENSIONAL ENGINE
-      </div>
-
-      <div
-        ref={containerRef}
-        style={{
-          width: '100%',
-          height: '300px',
-          overflow: 'hidden'
-        }}
-      />
-
+    <div
+      ref={containerRef}
+      className="three-overlay"
+    >
       {error && (
-        <p style={{ color: '#ff7777' }}>
+        <p className="three-error">
           {error}
         </p>
       )}
-
-      <div style={{
-        color: '#83a6b5',
-        fontSize: '10px',
-        marginTop: '10px'
-      }}>
-        OBJECT_001 // CUBE MESH
-      </div>
-
-    </section>
+    </div>
   )
 }

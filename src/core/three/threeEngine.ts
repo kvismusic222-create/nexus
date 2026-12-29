@@ -1,119 +1,121 @@
 import * as THREE from 'three'
+import type { SpatialObject } from '../spatial/spatialObject'
 
 export class ThreeEngine {
 
-  private scene: THREE.Scene
-  private camera: THREE.PerspectiveCamera
+  private scene = new THREE.Scene()
+
+  private camera = new THREE.OrthographicCamera(
+    -1, 1, 1, -1, 0.1, 100
+  )
+
   private renderer: THREE.WebGLRenderer
 
-  private geometry: THREE.BoxGeometry
-  private material: THREE.MeshBasicMaterial
-  private edgeGeometry: THREE.EdgesGeometry
-  private edgeMaterial: THREE.LineBasicMaterial
+  private geometry = new THREE.BoxGeometry(1, 1, 1)
 
-  private object: THREE.Group
+  private material = new THREE.MeshBasicMaterial({
+    color: '#00e5ff',
+    transparent: true,
+    opacity: 0.15,
+    depthWrite: false
+  })
+
+  private edgeGeometry = new THREE.EdgesGeometry(
+    this.geometry
+  )
+
+  private edgeMaterial = new THREE.LineBasicMaterial({
+    color: '#00e5ff'
+  })
+
+  private object = new THREE.Group()
+
   private frame = 0
-  private observer: ResizeObserver
+  private width = 0
+  private height = 0
 
-  private container: HTMLElement
+  private source: SpatialObject
+  private trackingCanvas: HTMLCanvasElement
 
-  constructor(container: HTMLElement) {
+  constructor(
+    container: HTMLElement,
+    source: SpatialObject,
+    trackingCanvas: HTMLCanvasElement
+  ) {
 
-    this.container = container
-
-    this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color('#030a10')
-
-    this.camera = new THREE.PerspectiveCamera(
-      45,
-      1,
-      0.1,
-      100
-    )
+    this.source = source
+    this.trackingCanvas = trackingCanvas
 
     this.camera.position.set(0, 0, 5)
 
     this.renderer = new THREE.WebGLRenderer({
+      alpha: true,
       antialias: false,
       powerPreference: 'low-power'
     })
 
-    this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, 1.5)
-    )
+    this.renderer.setClearColor(0x000000, 0)
+    this.renderer.setPixelRatio(1)
 
-    container.appendChild(
-      this.renderer.domElement
-    )
+    const canvas = this.renderer.domElement
 
-    this.geometry = new THREE.BoxGeometry(
-      1.5,
-      1.5,
-      1.5
-    )
+    canvas.style.position = 'absolute'
+    canvas.style.inset = '0'
+    canvas.style.width = '100%'
+    canvas.style.height = '100%'
+    canvas.style.objectFit = 'contain'
+    canvas.style.pointerEvents = 'none'
 
-    this.material = new THREE.MeshBasicMaterial({
-      color: '#00e5ff',
-      transparent: true,
-      opacity: 0.12,
-      depthWrite: false
-    })
+    container.appendChild(canvas)
 
     const mesh = new THREE.Mesh(
       this.geometry,
       this.material
     )
 
-    this.edgeGeometry = new THREE.EdgesGeometry(
-      this.geometry
-    )
-
-    this.edgeMaterial = new THREE.LineBasicMaterial({
-      color: '#00e5ff'
-    })
-
     const edges = new THREE.LineSegments(
       this.edgeGeometry,
       this.edgeMaterial
     )
 
-    this.object = new THREE.Group()
-
     this.object.add(mesh)
     this.object.add(edges)
 
-    this.object.rotation.x = 0.4
-    this.object.rotation.y = 0.6
+    this.object.rotation.set(0.4, 0.6, 0)
 
     this.scene.add(this.object)
 
-    this.observer = new ResizeObserver(
-      () => this.resize()
-    )
-
-    this.observer.observe(container)
-
-    this.resize()
     this.animate()
   }
 
   private resize(): void {
 
     const width = Math.max(
-      this.container.clientWidth,
-      1
+      this.trackingCanvas.width, 1
     )
 
     const height = Math.max(
-      this.container.clientHeight,
-      1
+      this.trackingCanvas.height, 1
     )
 
-    this.camera.aspect = width / height
+    if (
+      width === this.width &&
+      height === this.height
+    ) return
+
+    this.width = width
+    this.height = height
+
+    const aspect = width / height
+
+    this.camera.left = -aspect
+    this.camera.right = aspect
+    this.camera.top = 1
+    this.camera.bottom = -1
 
     this.camera.updateProjectionMatrix()
 
-    this.renderer.setSize(width, height)
+    this.renderer.setSize(width, height, false)
   }
 
   private animate = (): void => {
@@ -122,8 +124,32 @@ export class ThreeEngine {
       this.animate
     )
 
-    this.object.rotation.y =
-      performance.now() * 0.0005
+    this.resize()
+
+    const state = this.source.getState()
+
+    const aspect = this.width / this.height
+
+    this.object.position.set(
+      (1 - 2 * state.x) * aspect,
+      1 - 2 * state.y,
+      0
+    )
+
+    const scale =
+      (state.size * 2 *
+        Math.min(aspect, 1)) / Math.sqrt(3)
+
+    this.object.scale.setScalar(scale)
+
+    const color = state.grabbed
+      ? '#00ff88'
+      : state.hovered
+        ? '#ffffff'
+        : '#00e5ff'
+
+    this.material.color.set(color)
+    this.edgeMaterial.color.set(color)
 
     this.renderer.render(
       this.scene,
@@ -135,8 +161,6 @@ export class ThreeEngine {
 
     cancelAnimationFrame(this.frame)
 
-    this.observer.disconnect()
-
     this.geometry.dispose()
     this.material.dispose()
     this.edgeGeometry.dispose()
@@ -145,7 +169,6 @@ export class ThreeEngine {
     this.scene.clear()
 
     this.renderer.dispose()
-
     this.renderer.domElement.remove()
   }
 }

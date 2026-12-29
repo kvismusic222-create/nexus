@@ -503,7 +503,7 @@ function App() {
         <p>SPATIAL INTERACTION SYSTEM</p>
 
         <small>
-          THREE-DIMENSIONAL ENGINE // V0.5.0
+          SPATIAL GESTURE BRIDGE // V0.5.1
         </small>
       </header>
 
@@ -556,6 +556,14 @@ function App() {
         />
 
         <canvas ref={canvasRef} />
+        {threeActive && running && canvasRef.current && (
+          <Suspense fallback={null}>
+            <ThreeViewport
+              source={objectRef.current}
+              trackingCanvas={canvasRef.current}
+            />
+          </Suspense>
+        )}
 
         {!running && (
           <div className="standby">
@@ -605,13 +613,7 @@ function App() {
         </button>
       </section>
 
-      {threeActive && (
-        <Suspense fallback={
-          <p>INITIALIZING 3D ENGINE...</p>
-        }>
-          <ThreeViewport />
-        </Suspense>
-      )}
+      
 
       <footer>
         LOCAL PROCESSING // MEDIAPIPE ENGINE
