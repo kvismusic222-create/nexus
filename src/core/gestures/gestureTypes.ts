@@ -4,6 +4,7 @@ export type Gesture =
   | 'GRAB'
   | 'PINCH'
   | 'POINT'
+  | 'DRAG'
   | 'UNKNOWN'
 
 export interface Landmark {

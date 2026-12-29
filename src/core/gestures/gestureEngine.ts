@@ -125,19 +125,21 @@ export function detectGesture(
 
   let gesture: Gesture = 'UNKNOWN'
 
-  if (
-    extendedCount === 4 &&
-    pinchDistance > 0.35
-  ) {
+  if (extendedCount === 4) {
     gesture = 'OPEN_HAND'
-  }
-
-  else if (pinchDistance < 0.25) {
-    gesture = 'PINCH'
   }
 
   else if (extendedCount === 0) {
     gesture = 'GRAB'
+  }
+
+  else if (
+    fingers.index &&
+    fingers.middle &&
+    !fingers.ring &&
+    !fingers.pinky
+  ) {
+    gesture = 'DRAG'
   }
 
   else if (
@@ -147,6 +149,10 @@ export function detectGesture(
     !fingers.pinky
   ) {
     gesture = 'POINT'
+  }
+
+  else if (pinchDistance < 0.25) {
+    gesture = 'PINCH'
   }
 
   return {

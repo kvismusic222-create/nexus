@@ -9,7 +9,14 @@ import {
 import { detectGesture } from './core/gestures/gestureEngine'
 import { GestureStabilizer } from './core/gestures/gestureStabilizer'
 import { SpatialCursor } from './core/spatial/spatialCursor'
+import { SpatialObject } from './core/spatial/spatialObject'
+import { drawSpatialObject } from './core/spatial/objectRenderer'
+import { lazy, Suspense } from 'react'
 import './App.css'
+
+const ThreeViewport = lazy(
+  () => import('./components/three/ThreeViewport')
+)
 
 function App() {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -18,6 +25,8 @@ function App() {
   const streamRef = useRef<MediaStream | null>(null)
   const frameRef = useRef(0)
   const activeRef = useRef(false)
+  const [threeActive, setThreeActive] = useState(false)
+  const objectRef = useRef(new SpatialObject())
   const cursorRef = useRef(new SpatialCursor())
   const cursorHandRef = useRef<string | null>(null)
   const stabilizerRef = useRef(new GestureStabilizer())
@@ -32,6 +41,7 @@ function App() {
 
   function releaseResources() {
     activeRef.current = false
+    objectRef.current.reset()
     cursorRef.current.reset()
     cursorHandRef.current = null
     stabilizerRef.current.reset()
@@ -214,6 +224,13 @@ function App() {
 
             const activeHands: string[] = []
 
+            const interactions: {
+              id: string
+              gesture: string
+              x: number
+              y: number
+            }[] = []
+
             const cursorCandidates: {
               id: string
               index: number
@@ -245,6 +262,32 @@ function App() {
                       detected.gesture
                     )
 
+                  const indexTip = landmarks[8]
+                  const middleTip = landmarks[12]
+
+                  interactions.push({
+                    id: handId,
+                    gesture: stableGesture,
+                    x: stableGesture === 'DRAG'
+                      ? (indexTip.x + middleTip.x) / 2
+                      : stableGesture === 'GRAB' ||
+                        stableGesture === 'OPEN_HAND'
+                        ? [0, 5, 9, 13, 17].reduce(
+                            (sum, i) => sum + landmarks[i].x,
+                            0
+                          ) / 5
+                        : indexTip.x,
+                    y: stableGesture === 'DRAG'
+                      ? (indexTip.y + middleTip.y) / 2
+                      : stableGesture === 'GRAB' ||
+                        stableGesture === 'OPEN_HAND'
+                        ? [0, 5, 9, 13, 17].reduce(
+                            (sum, i) => sum + landmarks[i].y,
+                            0
+                          ) / 5
+                        : indexTip.y
+                  })
+
                   if (stableGesture === 'POINT') {
                     cursorCandidates.push({
                       id: handId,
@@ -257,6 +300,83 @@ function App() {
               )
 
             stabilizerRef.current.retain(activeHands)
+
+            const object = objectRef.current
+
+            object.clearHover()
+
+            const owner = object.getOwner()
+
+            if (owner !== null) {
+              const interaction = interactions.find(
+                item => item.id === owner
+              )
+
+              if (
+                interaction &&
+                interaction.gesture === 'DRAG'
+              ) {
+                object.move(
+                  owner,
+                  interaction.x,
+                  interaction.y
+                )
+              } else {
+                object.release()
+              }
+            } else {
+              for (const interaction of interactions) {
+
+                if (
+                  interaction.gesture === 'POINT' &&
+                  object.hitTest(
+                    interaction.x,
+                    interaction.y
+                  )
+                ) {
+                  object.hover(
+                    interaction.x,
+                    interaction.y
+                  )
+                }
+
+                if (interaction.gesture === 'DRAG') {
+                  object.grab(
+                    interaction.id,
+                    interaction.x,
+                    interaction.y
+                  )
+                }
+              }
+            }
+
+            const hasGrab = interactions.some(
+              item =>
+                item.gesture === 'GRAB' &&
+                object.hitTest(item.x, item.y)
+            )
+
+            const hasOpenHand = interactions.some(
+              item =>
+                item.gesture === 'OPEN_HAND' &&
+                object.hitTest(item.x, item.y)
+            )
+
+            if (object.getOwner() === null) {
+              if (hasOpenHand) {
+                object.restoreSize()
+              } else if (hasGrab) {
+                object.zoomIn()
+              }
+            }
+
+            object.updateScale()
+
+            drawSpatialObject(
+              ctx,
+              canvas,
+              object.getState()
+            )
 
             const selected =
               cursorCandidates.find(
@@ -383,7 +503,7 @@ function App() {
         <p>SPATIAL INTERACTION SYSTEM</p>
 
         <small>
-          SPATIAL CURSOR // V0.3.0
+          THREE-DIMENSIONAL ENGINE // V0.5.0
         </small>
       </header>
 
@@ -473,6 +593,24 @@ function App() {
         <p className="error">
           {error}
         </p>
+      )}
+
+      <section className="controls">
+        <button onClick={() => setThreeActive(
+          previous => !previous
+        )}>
+          {threeActive
+            ? 'DEACTIVATE 3D ENGINE'
+            : 'ACTIVATE 3D ENGINE'}
+        </button>
+      </section>
+
+      {threeActive && (
+        <Suspense fallback={
+          <p>INITIALIZING 3D ENGINE...</p>
+        }>
+          <ThreeViewport />
+        </Suspense>
       )}
 
       <footer>
