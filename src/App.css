@@ -1,0 +1,124 @@
+
+.nexus {
+  width: min(900px, 100%);
+  margin: auto;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+header h1 {
+  color: #00e5ff;
+  font-size: 36px;
+  letter-spacing: 8px;
+  margin: 10px 0;
+}
+
+header p {
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: #8aa9b5;
+}
+
+header small {
+  color: #00e5ff;
+  font-size: 10px;
+}
+
+.telemetry {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.telemetry div {
+  border: 1px solid #164454;
+  padding: 12px;
+  background: #07151d;
+  font-size: 10px;
+  color: #83a6b5;
+}
+
+.telemetry strong {
+  display: block;
+  color: #00e5ff;
+  font-size: 18px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.viewport {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #030a10;
+  border: 1px solid #00e5ff;
+  overflow: hidden;
+}
+
+.viewport video,
+.viewport canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scaleX(-1);
+}
+
+.standby {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #00e5ff;
+  letter-spacing: 3px;
+  background: #030a10;
+}
+
+.camera-label {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  color: #00e5ff;
+  font-size: 10px;
+  background: #030a10;
+  padding: 5px;
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.controls button {
+  flex: 1;
+  padding: 15px 8px;
+  border: 1px solid #00e5ff;
+  background: #071b25;
+  color: #00e5ff;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.error {
+  color: #ff7777;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  text-align: center;
+  color: #577d8b;
+  font-size: 10px;
+  margin-top: 25px;
+}

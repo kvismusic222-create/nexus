@@ -1,0 +1,254 @@
+
+import { useRef, useState, useEffect } from 'react'
+import {
+  FilesetResolver,
+  HandLandmarker,
+  DrawingUtils
+} from '@mediapipe/tasks-vision'
+import './App.css'
+
+function App() {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const detectorRef = useRef<HandLandmarker | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const frameRef = useRef(0)
+  const activeRef = useRef(false)
+
+  const [status, setStatus] = useState('STANDBY')
+  const [running, setRunning] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [hands, setHands] = useState(0)
+  const [fps, setFps] = useState(0)
+  const [error, setError] = useState('')
+
+  function releaseResources() {
+    activeRef.current = false
+    cancelAnimationFrame(frameRef.current)
+
+    streamRef.current?.getTracks().forEach(track => {
+      track.stop()
+    })
+
+    streamRef.current = null
+    detectorRef.current?.close()
+    detectorRef.current = null
+
+    if (videoRef.current) {
+      videoRef.current.srcObject = null
+    }
+
+    const canvas = canvasRef.current
+    canvas?.getContext('2d')?.clearRect(
+      0, 0, canvas.width, canvas.height
+    )
+  }
+
+  function stopCamera() {
+    releaseResources()
+    setRunning(false)
+    setHands(0)
+    setFps(0)
+    setStatus('STANDBY')
+  }
+
+  useEffect(() => {
+    return () => {
+      releaseResources()
+    }
+  }, [])
+
+  async function startCamera() {
+    if (loading || activeRef.current) return
+
+    setLoading(true)
+    setError('')
+    setStatus('INITIALIZING')
+
+    try {
+      const vision = await FilesetResolver.forVisionTasks(
+        '/wasm'
+      )
+
+      const options = {
+        baseOptions: {
+          modelAssetPath: '/models/hand_landmarker.task'
+        },
+        runningMode: 'VIDEO' as const,
+        numHands: 2,
+        minHandDetectionConfidence: 0.5,
+        minHandPresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      }
+
+      try {
+        detectorRef.current =
+          await HandLandmarker.createFromOptions(vision, {
+            ...options,
+            baseOptions: {
+              ...options.baseOptions,
+              delegate: 'GPU'
+            }
+          })
+      } catch {
+        detectorRef.current =
+          await HandLandmarker.createFromOptions(
+            vision, options
+          )
+      }
+
+      setStatus('CAMERA REQUEST')
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          facingMode: 'user',
+          frameRate: { ideal: 30, max: 30 }
+        },
+        audio: false
+      })
+
+      streamRef.current = stream
+
+      const video = videoRef.current!
+      const canvas = canvasRef.current!
+
+      video.srcObject = stream
+      await video.play()
+
+      canvas.width = video.videoWidth
+      canvas.height = video.videoHeight
+
+      const ctx = canvas.getContext('2d')!
+      const drawing = new DrawingUtils(ctx)
+
+      activeRef.current = true
+      setRunning(true)
+      setStatus('ONLINE')
+
+      let lastVideoTime = -1
+      let lastDetection = 0
+      let lastReport = performance.now()
+      let frames = 0
+
+      function track(now: number) {
+        if (!activeRef.current) return
+
+        try {
+          if (
+            video.readyState >= 2 &&
+            video.currentTime !== lastVideoTime &&
+            now - lastDetection >= 50
+          ) {
+            lastVideoTime = video.currentTime
+            lastDetection = now
+
+            const result =
+              detectorRef.current!.detectForVideo(video, now)
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+            for (const landmarks of result.landmarks) {
+              drawing.drawConnectors(
+                landmarks,
+                HandLandmarker.HAND_CONNECTIONS,
+                {
+                  color: '#00e5ff',
+                  lineWidth: 2
+                }
+              )
+
+              drawing.drawLandmarks(landmarks, {
+                color: '#ffffff',
+                fillColor: '#00e5ff',
+                radius: 3
+              })
+            }
+
+            setHands(result.landmarks.length)
+            frames++
+
+            if (now - lastReport >= 1000) {
+              setFps(Math.round(
+                frames * 1000 / (now - lastReport)
+              ))
+              frames = 0
+              lastReport = now
+            }
+          }
+
+          frameRef.current = requestAnimationFrame(track)
+        } catch (err) {
+          stopCamera()
+          setStatus('ERROR')
+          setError(String(err))
+        }
+      }
+
+      frameRef.current = requestAnimationFrame(track)
+
+    } catch (err) {
+      stopCamera()
+      setStatus('ERROR')
+      setError(String(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <main className="nexus">
+      <header>
+        <h1>N E X U S</h1>
+        <p>SPATIAL INTERACTION SYSTEM</p>
+        <small>VISION CORE // V0.1.0</small>
+      </header>
+
+      <section className="telemetry">
+        <div>STATUS<strong>{status}</strong></div>
+        <div>HANDS<strong>{hands}</strong></div>
+        <div>TRACKING FPS<strong>{fps}</strong></div>
+      </section>
+
+      <section className="viewport">
+        <video ref={videoRef} autoPlay playsInline muted />
+        <canvas ref={canvasRef} />
+
+        {!running && (
+          <div className="standby">
+            {loading ? 'INITIALIZING...' : 'VISION OFFLINE'}
+          </div>
+        )}
+
+        <span className="camera-label">
+          NEXUS // OPTICAL SENSOR
+        </span>
+      </section>
+
+      <section className="controls">
+        <button
+          onClick={startCamera}
+          disabled={running || loading}
+        >
+          ACTIVATE VISION
+        </button>
+
+        <button
+          onClick={stopCamera}
+          disabled={!running}
+        >
+          DEACTIVATE
+        </button>
+      </section>
+
+      {error && <p className="error">{error}</p>}
+
+      <footer>
+        LOCAL PROCESSING // MEDIAPIPE ENGINE
+      </footer>
+    </main>
+  )
+}
+
+export default App
