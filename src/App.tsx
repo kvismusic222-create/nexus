@@ -8,6 +8,7 @@ import {
 
 import { detectGesture } from './core/gestures/gestureEngine'
 import { GestureStabilizer } from './core/gestures/gestureStabilizer'
+import { SpatialCursor } from './core/spatial/spatialCursor'
 import './App.css'
 
 function App() {
@@ -17,6 +18,8 @@ function App() {
   const streamRef = useRef<MediaStream | null>(null)
   const frameRef = useRef(0)
   const activeRef = useRef(false)
+  const cursorRef = useRef(new SpatialCursor())
+  const cursorHandRef = useRef<string | null>(null)
   const stabilizerRef = useRef(new GestureStabilizer())
 
   const [status, setStatus] = useState('STANDBY')
@@ -29,6 +32,8 @@ function App() {
 
   function releaseResources() {
     activeRef.current = false
+    cursorRef.current.reset()
+    cursorHandRef.current = null
     stabilizerRef.current.reset()
 
     cancelAnimationFrame(frameRef.current)
@@ -209,6 +214,11 @@ function App() {
 
             const activeHands: string[] = []
 
+            const cursorCandidates: {
+              id: string
+              index: number
+            }[] = []
+
             const detectedGestures =
               result.landmarks.map(
                 (landmarks, index) => {
@@ -235,11 +245,87 @@ function App() {
                       detected.gesture
                     )
 
+                  if (stableGesture === 'POINT') {
+                    cursorCandidates.push({
+                      id: handId,
+                      index
+                    })
+                  }
+
                   return `${hand.toUpperCase()}: ${stableGesture}`
                 }
               )
 
             stabilizerRef.current.retain(activeHands)
+
+            const selected =
+              cursorCandidates.find(
+                item => item.id === cursorHandRef.current
+              ) ?? cursorCandidates[0]
+
+            if (selected) {
+              if (cursorHandRef.current !== selected.id) {
+                cursorRef.current.reset()
+              }
+
+              cursorHandRef.current = selected.id
+
+              const point =
+                result.landmarks[selected.index][8]
+
+              const cursor =
+                cursorRef.current.update(point)
+
+              const cx = cursor.x * canvas.width
+              const cy = cursor.y * canvas.height
+
+              ctx.save()
+
+              ctx.strokeStyle = '#00e5ff'
+              ctx.lineWidth = 2
+              ctx.shadowColor = '#00e5ff'
+              ctx.shadowBlur = 10
+
+              ctx.beginPath()
+              ctx.arc(cx, cy, 16, 0, Math.PI * 2)
+              ctx.stroke()
+
+              ctx.shadowBlur = 0
+              ctx.setLineDash([4, 5])
+
+              ctx.beginPath()
+              ctx.arc(cx, cy, 24, 0, Math.PI * 2)
+              ctx.stroke()
+
+              ctx.setLineDash([])
+
+              ctx.beginPath()
+
+              ctx.moveTo(cx - 32, cy)
+              ctx.lineTo(cx - 18, cy)
+
+              ctx.moveTo(cx + 18, cy)
+              ctx.lineTo(cx + 32, cy)
+
+              ctx.moveTo(cx, cy - 32)
+              ctx.lineTo(cx, cy - 18)
+
+              ctx.moveTo(cx, cy + 18)
+              ctx.lineTo(cx, cy + 32)
+
+              ctx.stroke()
+
+              ctx.fillStyle = '#ffffff'
+              ctx.beginPath()
+              ctx.arc(cx, cy, 3, 0, Math.PI * 2)
+              ctx.fill()
+
+              ctx.restore()
+
+            } else {
+              cursorRef.current.reset()
+              cursorHandRef.current = null
+            }
 
             setGestures(previous =>
               previous.join('|') ===
@@ -297,7 +383,7 @@ function App() {
         <p>SPATIAL INTERACTION SYSTEM</p>
 
         <small>
-          GESTURE ENGINE // V0.2.2
+          SPATIAL CURSOR // V0.3.0
         </small>
       </header>
 
